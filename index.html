@@ -32,137 +32,113 @@ footer{text-align:center;color:#8a93a3;font-size:11px;padding:20px}
 </style>
 </head>
 <body>
-<header>
-  <div class="logo">◷</div>
-  <h1>حضوربان</h1>
-  <p>سامانه هوشمند حضور و غیاب کارکنان</p>
-</header>
+<header><div class="logo">◷</div><h1>حضوربان</h1><p>سامانه هوشمند حضور و غیاب کارکنان</p></header>
 <main>
-  <section class="card welcome">
-    <h2>پیام مدیریت</h2>
-    <p id="welcomeText">همکاران گرامی، به سامانه هوشمند حضور و غیاب حضوربان خوش آمدید. با آرزوی موفقیت و همکاری سازنده برای همه شما.</p>
-    <div class="sign">محمدرضا فیوضی<br>طراح سامانه ((مدیر رستوران))</div>
-  </section>
+<section class="card welcome"><h2>پیام مدیریت</h2><p id="welcomeText">همکاران گرامی، به سامانه هوشمند حضور و غیاب حضوربان خوش آمدید. با آرزوی موفقیت و همکاری سازنده برای همه شما.</p><div class="sign">محمدرضا فیوضی<br>طراح سامانه ((مدیر رستوران))</div></section>
+<section class="card" id="employeePanel">
+<h2>ثبت تردد کارکنان</h2><div class="grid">
+<div><label for="first">نام</label><input id="first" autocomplete="given-name" placeholder="نام"></div>
+<div><label for="last">نام خانوادگی</label><input id="last" autocomplete="family-name" placeholder="نام خانوادگی"></div>
+<div><label for="national">کد ملی</label><input id="national" inputmode="numeric" maxlength="10" placeholder="کد ملی"></div>
+<div><label for="personnel">کد پرسنلی</label><input id="personnel" inputmode="numeric" placeholder="کد پرسنلی"></div></div>
+<div class="actions"><button class="primary" onclick="punch('ورود')">ثبت ورود</button><button class="gold" onclick="punch('خروج')">ثبت خروج</button></div>
+<div class="status" id="status">در حال اتصال به پایگاه داده...</div><p class="small">ثبت تردد فقط در محدوده کاری تعریف‌شده و پس از تأیید کارمند انجام می‌شود.</p></section>
+<section class="card"><div class="tabs"><button class="light" onclick="adminLogin()">مدیریت</button><button class="light" onclick="showEmployee()">صفحه کارکنان</button></div>
+<div id="adminPanel" class="hidden"><h2>پنل مدیریت</h2><div class="tabs">
+<button class="light" onclick="adminTab('employees')">مدیریت کارکنان</button><button class="light" onclick="adminTab('reports')">گزارش تردد</button><button class="light" onclick="adminTab('location')">محدوده کاری</button></div>
+<div id="employeesTab"><label for="adminFirst">نام</label><input id="adminFirst" placeholder="نام">
+<label for="adminLast">نام خانوادگی</label><input id="adminLast" placeholder="نام خانوادگی">
+<label for="adminNational">کد ملی</label><input id="adminNational" inputmode="numeric" maxlength="10" placeholder="کد ملی">
+<label for="adminPersonnel">کد پرسنلی</label><input id="adminPersonnel" inputmode="numeric" placeholder="کد پرسنلی">
+<button class="gold" style="width:100%;margin-top:12px" onclick="addEmployee()">افزودن کارمند</button><div id="employeeList"></div></div>
+<div id="reportsTab" class="hidden"><button class="light" onclick="exportCSV()">دریافت گزارش CSV</button><div id="reportList"></div></div>
+<div id="locationTab" class="hidden"><p class="small">در محل کار، دکمه زیر را بزنید تا موقعیت فعلی به‌عنوان مرکز محدوده ثبت شود. شعاع مجاز ۱۵۰ متر است.</p><button class="gold" style="width:100%" onclick="setWorkLocation()">ثبت موقعیت محل کار</button><div id="locationStatus" class="status"></div></div>
+<button class="danger" style="width:100%;margin-top:14px" onclick="adminLogout()">خروج از مدیریت</button></div></section>
+<footer>حضوربان | نسخه آزمایشی متصل به پایگاه داده</footer></main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, query, orderBy, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-  <section class="card" id="employeePanel">
-    <h2>ثبت تردد کارکنان</h2>
-    <div class="grid">
-      <div><label for="first">نام</label><input id="first" autocomplete="given-name" placeholder="نام"></div>
-      <div><label for="last">نام خانوادگی</label><input id="last" autocomplete="family-name" placeholder="نام خانوادگی"></div>
-      <div><label for="national">کد ملی</label><input id="national" inputmode="numeric" maxlength="10" placeholder="کد ملی"></div>
-      <div><label for="personnel">کد پرسنلی</label><input id="personnel" inputmode="numeric" placeholder="کد پرسنلی"></div>
-    </div>
-    <div class="actions">
-      <button class="primary" onclick="punch('ورود')">ثبت ورود</button>
-      <button class="gold" onclick="punch('خروج')">ثبت خروج</button>
-    </div>
-    <div class="status" id="status">برای ثبت تردد، اطلاعات خود را وارد کنید. ثبت نهایی پس از تأیید شما انجام می‌شود.</div>
-    <p class="small">ثبت تردد فقط در محدوده کاری تعریف‌شده و پس از تأیید کارمند انجام می‌شود.</p>
-  </section>
-
-  <section class="card">
-    <div class="tabs">
-      <button class="light" onclick="adminLogin()">مدیریت</button>
-      <button class="light" onclick="showEmployee()">صفحه کارکنان</button>
-    </div>
-    <div id="adminPanel" class="hidden">
-      <h2>پنل مدیریت</h2>
-      <div class="tabs">
-        <button class="light" onclick="adminTab('employees')">مدیریت کارکنان</button>
-        <button class="light" onclick="adminTab('reports')">گزارش تردد</button>
-        <button class="light" onclick="adminTab('location')">محدوده کاری</button>
-      </div>
-      <div id="employeesTab">
-        <label for="adminFirst">نام</label><input id="adminFirst" placeholder="نام">
-        <label for="adminLast">نام خانوادگی</label><input id="adminLast" placeholder="نام خانوادگی">
-        <label for="adminNational">کد ملی</label><input id="adminNational" inputmode="numeric" placeholder="کد ملی">
-        <label for="adminPersonnel">کد پرسنلی</label><input id="adminPersonnel" inputmode="numeric" placeholder="کد پرسنلی">
-        <button class="gold" style="width:100%;margin-top:12px" onclick="addEmployee()">افزودن کارمند</button>
-        <div id="employeeList"></div>
-      </div>
-      <div id="reportsTab" class="hidden">
-        <button class="light" onclick="exportCSV()">دریافت گزارش CSV</button>
-        <div id="reportList"></div>
-      </div>
-      <div id="locationTab" class="hidden">
-        <p class="small">در محل کار، دکمه زیر را بزنید تا موقعیت فعلی به‌عنوان مرکز محدوده ثبت شود. شعاع مجاز ۱۵۰ متر است.</p>
-        <button class="gold" style="width:100%" onclick="setWorkLocation()">ثبت موقعیت محل کار</button>
-        <div id="locationStatus" class="status"></div>
-      </div>
-      <button class="danger" style="width:100%;margin-top:14px" onclick="adminLogout()">خروج از مدیریت</button>
-    </div>
-  </section>
-  <footer>حضوربان | نسخه آزمایشی</footer>
-</main>
-<script>
-const KEY_EMP='hozourban_employees_v1',KEY_REC='hozourban_records_v1',KEY_LOC='hozourban_location_v1';
-const ADMIN_PIN='CHANGE-ME';
-const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
-const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
-let employees=read(KEY_EMP,[]),records=read(KEY_REC,[]),workLocation=read(KEY_LOC,null);
+const firebaseConfig = {
+  apiKey: "AIzaSyCW4rzCkirHH4neR8CIAIB6jShsFjR27s4",
+  authDomain: "hozourban.firebaseapp.com",
+  projectId: "hozourban",
+  storageBucket: "hozourban.firebasestorage.app",
+  messagingSenderId: "616539250131",
+  appId: "1:616539250131:web:4e6a054ea1d813e073e326",
+  measurementId: "G-B1G9CHCS3G"
+};
+const ADMIN_PIN = "CHANGE-ME"; // قبل از انتشار، رمز را عوض کنید.
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
 const $=id=>document.getElementById(id);
-function showStatus(t){$('status').textContent=t}
-function showEmployee(){$('adminPanel').classList.add('hidden');$('employeePanel').classList.remove('hidden')}
-function adminLogin(){
- const pin=prompt('رمز مدیریت را وارد کنید:');
- if(pin===null)return;
- if(pin!==ADMIN_PIN){alert('رمز مدیریت صحیح نیست.');return}
- $('adminPanel').classList.remove('hidden');$('employeePanel').classList.add('hidden');renderEmployees();renderReports();renderLocation();
-}
-function adminLogout(){$('adminPanel').classList.add('hidden');$('employeePanel').classList.remove('hidden')}
-function adminTab(name){['employees','reports','location'].forEach(x=>$(x+'Tab').classList.toggle('hidden',x!==name));}
-function addEmployee(){
- const e={first:$('adminFirst').value.trim(),last:$('adminLast').value.trim(),national:$('adminNational').value.trim(),personnel:$('adminPersonnel').value.trim()};
- if(!e.first||!e.last||!e.national||!e.personnel){alert('همه اطلاعات کارمند را کامل کنید.');return}
- if(employees.some(x=>x.national===e.national||x.personnel===e.personnel)){alert('این کد ملی یا کد پرسنلی قبلاً ثبت شده است.');return}
- employees.push(e);save(KEY_EMP,employees);
- ['adminFirst','adminLast','adminNational','adminPersonnel'].forEach(x=>$(x).value='');renderEmployees();alert('کارمند اضافه شد.');
-}
+let employees=[],records=[],workLocation=null,ready=false;
+const empCol=collection(db,"employees"), recCol=collection(db,"records"), settingsDoc=doc(db,"settings","main");
+function showStatus(t){$("status").textContent=t}
+function showEmployee(){$("adminPanel").classList.add("hidden");$("employeePanel").classList.remove("hidden")}
+window.showEmployee=showEmployee;
+window.adminLogin=()=>{
+ const pin=prompt("رمز مدیریت را وارد کنید:"); if(pin===null)return;
+ if(pin!==ADMIN_PIN){alert("رمز مدیریت صحیح نیست.");return}
+ $("adminPanel").classList.remove("hidden");$("employeePanel").classList.add("hidden");renderEmployees();renderReports();renderLocation();
+};
+window.adminLogout=()=>{$("adminPanel").classList.add("hidden");$("employeePanel").classList.remove("hidden")};
+window.adminTab=name=>["employees","reports","location"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==name));
 function renderEmployees(){
- $('employeeList').innerHTML=employees.length?'':'<p class="small">هنوز کارمندی ثبت نشده است.</p>';
- employees.forEach((e,i)=>{const d=document.createElement('div');d.className='item';d.textContent=e.first+' '+e.last+' | کد پرسنلی: '+e.personnel+' ';
- const b=document.createElement('button');b.className='danger';b.textContent='حذف';b.onclick=()=>{if(confirm('کارمند حذف شود؟')){employees.splice(i,1);save(KEY_EMP,employees);renderEmployees()}};d.appendChild(b);$('employeeList').appendChild(d)});
+ $("employeeList").innerHTML="";
+ if(!employees.length){$("employeeList").innerHTML='<p class="small">هنوز کارمندی ثبت نشده است.</p>';return}
+ employees.forEach(e=>{const d=document.createElement("div");d.className="item";d.textContent=e.first+" "+e.last+" | کد پرسنلی: "+e.personnel+" ";
+ const b=document.createElement("button");b.className="danger";b.textContent="حذف";b.onclick=async()=>{if(confirm("کارمند حذف شود؟"))try{await deleteDoc(doc(db,"employees",e.id))}catch(err){alert("حذف انجام نشد: "+err.message)}};d.appendChild(b);$("employeeList").appendChild(d)});
 }
 function renderReports(){
- $('reportList').innerHTML=records.length?'':'<p class="small">هنوز گزارشی ثبت نشده است.</p>';
- [...records].reverse().forEach(r=>{const d=document.createElement('div');d.className='item';d.textContent=r.name+' | '+r.type+' | '+r.date+' - '+r.time;$('reportList').appendChild(d)});
+ $("reportList").innerHTML="";
+ if(!records.length){$("reportList").innerHTML='<p class="small">هنوز گزارشی ثبت نشده است.</p>';return}
+ [...records].reverse().forEach(r=>{const d=document.createElement("div");d.className="item";d.textContent=r.name+" | "+r.type+" | "+r.date+" - "+r.time;$("reportList").appendChild(d)});
 }
-function renderLocation(){$('locationStatus').textContent=workLocation?'محدوده کاری ثبت شده است. شعاع مجاز: ۱۵۰ متر':'محدوده کاری هنوز ثبت نشده است.'}
-function setWorkLocation(){
- if(!navigator.geolocation){alert('این مرورگر از GPS پشتیبانی نمی‌کند.');return}
- navigator.geolocation.getCurrentPosition(pos=>{
-  workLocation={lat:pos.coords.latitude,lon:pos.coords.longitude,radius:150};save(KEY_LOC,workLocation);renderLocation();alert('موقعیت محل کار ثبت شد.');
- },()=>alert('دریافت موقعیت ناموفق بود. اجازه دسترسی به مکان را فعال کنید.'),{enableHighAccuracy:true,timeout:15000});
-}
-function distance(a,b){
- const R=6371000,rad=x=>x*Math.PI/180,dl=rad(b.lat-a.lat),dn=rad(b.lon-a.lon);
- const q=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;
- return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q));
-}
-function punch(type){
- const first=$('first').value.trim(),last=$('last').value.trim(),national=$('national').value.trim(),personnel=$('personnel').value.trim();
- if(!first||!last||!national||!personnel){showStatus('لطفاً همه اطلاعات را کامل کنید.');return}
+function renderLocation(){$("locationStatus").textContent=workLocation?"محدوده کاری ثبت شده است. شعاع مجاز: ۱۵۰ متر":"محدوده کاری هنوز ثبت نشده است."}
+window.addEmployee=async()=>{
+ const e={first:$("adminFirst").value.trim(),last:$("adminLast").value.trim(),national:$("adminNational").value.trim(),personnel:$("adminPersonnel").value.trim()};
+ if(!e.first||!e.last||!e.national||!e.personnel){alert("همه اطلاعات کارمند را کامل کنید.");return}
+ if(employees.some(x=>x.national===e.national||x.personnel===e.personnel)){alert("این کد ملی یا کد پرسنلی قبلاً ثبت شده است.");return}
+ try{await addDoc(empCol,e);["adminFirst","adminLast","adminNational","adminPersonnel"].forEach(x=>$(x).value="");alert("کارمند در پایگاه داده ثبت شد.")}catch(err){alert("ذخیره انجام نشد: "+err.message)}
+};
+window.setWorkLocation=()=>{
+ if(!navigator.geolocation){alert("این مرورگر از GPS پشتیبانی نمی‌کند.");return}
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  workLocation={lat:pos.coords.latitude,lon:pos.coords.longitude,radius:150};
+  try{await setDoc(settingsDoc,{workLocation});renderLocation();alert("موقعیت محل کار در پایگاه داده ثبت شد.")}catch(err){alert("ذخیره موقعیت ناموفق بود: "+err.message)}
+ },()=>alert("دریافت موقعیت ناموفق بود. اجازه دسترسی به مکان را فعال کنید."),{enableHighAccuracy:true,timeout:15000});
+};
+function distance(a,b){const R=6371000,rad=x=>x*Math.PI/180,dl=rad(b.lat-a.lat),dn=rad(b.lon-a.lon);const q=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q))}
+window.punch=async type=>{
+ if(!ready){showStatus("اتصال به پایگاه داده هنوز آماده نیست.");return}
+ const first=$("first").value.trim(),last=$("last").value.trim(),national=$("national").value.trim(),personnel=$("personnel").value.trim();
+ if(!first||!last||!national||!personnel){showStatus("لطفاً همه اطلاعات را کامل کنید.");return}
  const match=employees.find(e=>e.first===first&&e.last===last&&e.national===national&&e.personnel===personnel);
- if(!match){showStatus('اطلاعات واردشده با فهرست کارکنان مطابقت ندارد.');return}
- if(!workLocation){showStatus('محدوده محل کار هنوز توسط مدیریت ثبت نشده است.');return}
- if(!navigator.geolocation){showStatus('امکان دریافت موقعیت مکانی وجود ندارد.');return}
- showStatus('در حال بررسی موقعیت مکانی...');
- navigator.geolocation.getCurrentPosition(pos=>{
-  const here={lat:pos.coords.latitude,lon:pos.coords.longitude};
-  const meters=distance(here,workLocation);
-  if(meters>workLocation.radius){showStatus('شما خارج از محدوده مجاز محل کار هستید.');return}
-  const now=new Date(),date=now.toLocaleDateString('fa-IR'),time=now.toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'});
-  if(!confirm('تأیید می‌کنید ثبت '+type+' برای '+first+' '+last+' در تاریخ '+date+' ساعت '+time+' انجام شود؟')){showStatus('ثبت تردد لغو شد.');return}
-  records.push({name:first+' '+last,type,date,time});save(KEY_REC,records);
-  showStatus('ثبت '+type+' با موفقیت انجام شد.'); 
- },()=>showStatus('دریافت موقعیت ناموفق بود. دسترسی GPS را فعال کنید.'),{enableHighAccuracy:true,timeout:15000});
-}
-function exportCSV(){
- const rows=[['نام و نام خانوادگی','نوع تردد','تاریخ','ساعت'],...records.map(r=>[r.name,r.type,r.date,r.time])];
- const csv='\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\n');
- const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
- a.href=url;a.download='hozourban-report.csv';a.click();URL.revokeObjectURL(url);
-}
+ if(!match){showStatus("اطلاعات واردشده با فهرست کارکنان مطابقت ندارد.");return}
+ if(!workLocation){showStatus("محدوده محل کار هنوز توسط مدیریت ثبت نشده است.");return}
+ if(!navigator.geolocation){showStatus("امکان دریافت موقعیت مکانی وجود ندارد.");return}
+ showStatus("در حال بررسی موقعیت مکانی...");
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  const meters=distance({lat:pos.coords.latitude,lon:pos.coords.longitude},workLocation);
+  if(meters>workLocation.radius){showStatus("شما خارج از محدوده مجاز محل کار هستید.");return}
+  const now=new Date(),date=now.toLocaleDateString("fa-IR"),time=now.toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"});
+  if(!confirm("تأیید می‌کنید ثبت "+type+" برای "+first+" "+last+" در تاریخ "+date+" ساعت "+time+" انجام شود؟")){showStatus("ثبت تردد لغو شد.");return}
+  try{await addDoc(recCol,{name:first+" "+last,type,date,time,createdAt:serverTimestamp()});showStatus("ثبت "+type+" با موفقیت انجام شد.")}catch(err){showStatus("ذخیره تردد ناموفق بود: "+err.message)}
+ },()=>showStatus("دریافت موقعیت ناموفق بود. دسترسی GPS را فعال کنید."),{enableHighAccuracy:true,timeout:15000});
+};
+window.exportCSV=()=>{
+ const rows=[["نام و نام خانوادگی","نوع تردد","تاریخ","ساعت"],...records.map(r=>[r.name,r.type,r.date,r.time])];
+ const csv="\uFEFF"+rows.map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(",")).join("\n");
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="hozourban-report.csv";a.click();URL.revokeObjectURL(url);
+};
+try{
+ await signInAnonymously(auth);
+ onSnapshot(empCol,s=>{employees=s.docs.map(d=>({id:d.id,...d.data()}));renderEmployees()},e=>showStatus("خطای دریافت فهرست کارکنان: "+e.message));
+ onSnapshot(query(recCol,orderBy("createdAt","asc")),s=>{records=s.docs.map(d=>d.data());renderReports()},e=>showStatus("خطای دریافت گزارش‌ها: "+e.message));
+ onSnapshot(settingsDoc,s=>{workLocation=s.exists()?s.data().workLocation||null:null;renderLocation()},e=>showStatus("خطای دریافت محدوده کاری: "+e.message));
+ ready=true;showStatus("اتصال به پایگاه داده برقرار شد. اطلاعات بین دستگاه‌ها همگام می‌شود.");
+}catch(err){showStatus("اتصال برقرار نشد: "+err.message+" | تنظیم ورود ناشناس و قوانین Firestore را بررسی کنید.")}
 </script>
-</body>
-</html>
+</body></html>
