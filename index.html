@@ -42,7 +42,7 @@ footer{text-align:center;color:#8a93a3;font-size:11px;padding:20px}
 <div><label for="national">کد ملی</label><input id="national" inputmode="numeric" maxlength="10" placeholder="کد ملی"></div>
 <div><label for="personnel">کد پرسنلی</label><input id="personnel" inputmode="numeric" placeholder="کد پرسنلی"></div></div>
 <div class="actions"><button class="primary" onclick="punch('ورود')">ثبت ورود</button><button class="gold" onclick="punch('خروج')">ثبت خروج</button></div>
-<div class="status" id="status">در حال اتصال به پایگاه داده...</div><p class="small">ثبت تردد فقط در محدوده کاری تعریف‌شده و پس از تأیید کارمند انجام می‌شود.</p></section>
+<div class="status" id="status">در حال اتصال امن به پایگاه داده...</div><p class="small">ثبت تردد فقط در محدوده کاری تعریف‌شده و پس از تأیید کارمند انجام می‌شود.</p></section>
 <section class="card"><div class="tabs"><button class="light" onclick="adminLogin()">مدیریت</button><button class="light" onclick="showEmployee()">صفحه کارکنان</button></div>
 <div id="adminPanel" class="hidden"><h2>پنل مدیریت</h2><div class="tabs">
 <button class="light" onclick="adminTab('employees')">مدیریت کارکنان</button><button class="light" onclick="adminTab('reports')">گزارش تردد</button><button class="light" onclick="adminTab('location')">محدوده کاری</button></div>
@@ -54,9 +54,10 @@ footer{text-align:center;color:#8a93a3;font-size:11px;padding:20px}
 <div id="reportsTab" class="hidden"><button class="light" onclick="exportCSV()">دریافت گزارش CSV</button><div id="reportList"></div></div>
 <div id="locationTab" class="hidden"><p class="small">در محل کار، دکمه زیر را بزنید تا موقعیت فعلی به‌عنوان مرکز محدوده ثبت شود. شعاع مجاز ۱۵۰ متر است.</p><button class="gold" style="width:100%" onclick="setWorkLocation()">ثبت موقعیت محل کار</button><div id="locationStatus" class="status"></div></div>
 <button class="danger" style="width:100%;margin-top:14px" onclick="adminLogout()">خروج از مدیریت</button></div></section>
-<footer>حضوربان | نسخه آزمایشی متصل به پایگاه داده</footer></main>
+<footer>حضوربان | نسخه متصل به پایگاه داده</footer></main>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -68,84 +69,184 @@ const firebaseConfig = {
   appId: "1:616539250131:web:4e6a054ea1d813e073e326",
   measurementId: "G-B1G9CHCS3G"
 };
-const ADMIN_PIN = "CHANGE-ME"; // رمز مدیریت فعلاً آزمایشی است.
-const app=initializeApp(firebaseConfig), db=getFirestore(app);
-const $=id=>document.getElementById(id);
-let employees=[],records=[],workLocation=null,ready=false;
-const empCol=collection(db,"employees"), recCol=collection(db,"records"), settingsDoc=doc(db,"settings","main");
-function showStatus(t){$("status").textContent=t}
-function showEmployee(){$("adminPanel").classList.add("hidden");$("employeePanel").classList.remove("hidden")}
-window.showEmployee=showEmployee;
-window.adminLogin=()=>{
- const pin=prompt("رمز مدیریت را وارد کنید:"); if(pin===null)return;
- if(pin!==ADMIN_PIN){alert("رمز مدیریت صحیح نیست.");return}
- $("adminPanel").classList.remove("hidden");$("employeePanel").classList.add("hidden");renderEmployees();renderReports();renderLocation();
+const ADMIN_PIN = "CHANGE-ME"; // رمز آزمایشی مدیریت؛ پیش از استفاده واقعی باید امن‌سازی شود.
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const $ = id => document.getElementById(id);
+let employees = [], records = [], workLocation = null, ready = false;
+const empCol = collection(db,"employees");
+const recCol = collection(db,"records");
+const settingsDoc = doc(db,"settings","main");
+
+function showStatus(t){ $("status").textContent = t; }
+function errorText(err){ return (err.code || "error") + " | " + (err.message || String(err)); }
+
+function showEmployee(){
+  $("adminPanel").classList.add("hidden");
+  $("employeePanel").classList.remove("hidden");
+}
+window.showEmployee = showEmployee;
+
+window.adminLogin = () => {
+  const pin = prompt("رمز مدیریت را وارد کنید:");
+  if(pin === null) return;
+  if(pin !== ADMIN_PIN){ alert("رمز مدیریت صحیح نیست."); return; }
+  $("adminPanel").classList.remove("hidden");
+  $("employeePanel").classList.add("hidden");
+  renderEmployees(); renderReports(); renderLocation();
 };
-window.adminLogout=()=>{$("adminPanel").classList.add("hidden");$("employeePanel").classList.remove("hidden")};
-window.adminTab=name=>["employees","reports","location"].forEach(x=>$(x+"Tab").classList.toggle("hidden",x!==name));
+window.adminLogout = () => {
+  $("adminPanel").classList.add("hidden");
+  $("employeePanel").classList.remove("hidden");
+};
+window.adminTab = name => ["employees","reports","location"].forEach(x =>
+  $(x+"Tab").classList.toggle("hidden",x!==name)
+);
+
 function renderEmployees(){
- $("employeeList").innerHTML="";
- if(!employees.length){$("employeeList").innerHTML='<p class="small">هنوز کارمندی ثبت نشده است.</p>';return}
- employees.forEach(e=>{const d=document.createElement("div");d.className="item";d.textContent=e.first+" "+e.last+" | کد پرسنلی: "+e.personnel+" ";
- const b=document.createElement("button");b.className="danger";b.textContent="حذف";b.onclick=async()=>{if(confirm("کارمند حذف شود؟"))try{await deleteDoc(doc(db,"employees",e.id))}catch(err){alert("حذف انجام نشد: "+err.message)}};d.appendChild(b);$("employeeList").appendChild(d)});
+  $("employeeList").innerHTML = "";
+  if(!employees.length){
+    $("employeeList").innerHTML = '<p class="small">هنوز کارمندی ثبت نشده است.</p>';
+    return;
+  }
+  employees.forEach(e => {
+    const d = document.createElement("div");
+    d.className = "item";
+    d.textContent = e.first+" "+e.last+" | کد پرسنلی: "+e.personnel+" ";
+    const b = document.createElement("button");
+    b.className = "danger"; b.textContent = "حذف";
+    b.onclick = async () => {
+      if(!confirm("کارمند حذف شود؟")) return;
+      try { await deleteDoc(doc(db,"employees",e.id)); }
+      catch(err){ alert("حذف انجام نشد: "+errorText(err)); }
+    };
+    d.appendChild(b);
+    $("employeeList").appendChild(d);
+  });
 }
 function renderReports(){
- $("reportList").innerHTML="";
- if(!records.length){$("reportList").innerHTML='<p class="small">هنوز گزارشی ثبت نشده است.</p>';return}
- [...records].reverse().forEach(r=>{const d=document.createElement("div");d.className="item";d.textContent=r.name+" | "+r.type+" | "+r.date+" - "+r.time;$("reportList").appendChild(d)});
+  $("reportList").innerHTML = "";
+  if(!records.length){
+    $("reportList").innerHTML = '<p class="small">هنوز گزارشی ثبت نشده است.</p>';
+    return;
+  }
+  [...records].reverse().forEach(r => {
+    const d = document.createElement("div");
+    d.className = "item";
+    d.textContent = r.name+" | "+r.type+" | "+r.date+" - "+r.time;
+    $("reportList").appendChild(d);
+  });
 }
-function renderLocation(){$("locationStatus").textContent=workLocation?"محدوده کاری ثبت شده است. شعاع مجاز: ۱۵۰ متر":"محدوده کاری هنوز ثبت نشده است."}
-window.addEmployee=async()=>{
- const e={first:$("adminFirst").value.trim(),last:$("adminLast").value.trim(),national:$("adminNational").value.trim(),personnel:$("adminPersonnel").value.trim()};
- if(!e.first||!e.last||!e.national||!e.personnel){alert("همه اطلاعات کارمند را کامل کنید.");return}
- if(employees.some(x=>x.national===e.national||x.personnel===e.personnel)){alert("این کد ملی یا کد پرسنلی قبلاً ثبت شده است.");return}
- try{await addDoc(empCol,e);["adminFirst","adminLast","adminNational","adminPersonnel"].forEach(x=>$(x).value="");alert("کارمند در پایگاه داده ثبت شد.")}catch(err){alert("ذخیره انجام نشد: "+err.message)}
-};
-window.setWorkLocation=()=>{
- if(!navigator.geolocation){alert("این مرورگر از GPS پشتیبانی نمی‌کند.");return}
- navigator.geolocation.getCurrentPosition(async pos=>{
-  workLocation={lat:pos.coords.latitude,lon:pos.coords.longitude,radius:150};
-  try{await setDoc(settingsDoc,{workLocation});renderLocation();alert("موقعیت محل کار در پایگاه داده ثبت شد.")}catch(err){alert("ذخیره موقعیت ناموفق بود: "+err.message)}
- },()=>alert("دریافت موقعیت ناموفق بود. اجازه دسترسی به مکان را فعال کنید."),{enableHighAccuracy:true,timeout:15000});
-};
-function distance(a,b){const R=6371000,rad=x=>x*Math.PI/180,dl=rad(b.lat-a.lat),dn=rad(b.lon-a.lon);const q=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q))}
-window.punch=async type=>{
- if(!ready){showStatus("اتصال به پایگاه داده هنوز آماده نیست.");return}
- const first=$("first").value.trim(),last=$("last").value.trim(),national=$("national").value.trim(),personnel=$("personnel").value.trim();
- if(!first||!last||!national||!personnel){showStatus("لطفاً همه اطلاعات را کامل کنید.");return}
- const match=employees.find(e=>e.first===first&&e.last===last&&e.national===national&&e.personnel===personnel);
- if(!match){showStatus("اطلاعات واردشده با فهرست کارکنان مطابقت ندارد.");return}
- if(!workLocation){showStatus("محدوده محل کار هنوز توسط مدیریت ثبت نشده است.");return}
- if(!navigator.geolocation){showStatus("امکان دریافت موقعیت مکانی وجود ندارد.");return}
- showStatus("در حال بررسی موقعیت مکانی...");
- navigator.geolocation.getCurrentPosition(async pos=>{
-  const meters=distance({lat:pos.coords.latitude,lon:pos.coords.longitude},workLocation);
-  if(meters>workLocation.radius){showStatus("شما خارج از محدوده مجاز محل کار هستید.");return}
-  const now=new Date(),date=now.toLocaleDateString("fa-IR"),time=now.toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"});
-  if(!confirm("تأیید می‌کنید ثبت "+type+" برای "+first+" "+last+" در تاریخ "+date+" ساعت "+time+" انجام شود؟")){showStatus("ثبت تردد لغو شد.");return}
-  try{await addDoc(recCol,{name:first+" "+last,type,date,time,createdAt:serverTimestamp()});showStatus("ثبت "+type+" با موفقیت انجام شد.")}catch(err){showStatus("ذخیره تردد ناموفق بود: "+err.code+" | "+err.message)}
- },()=>showStatus("دریافت موقعیت ناموفق بود. دسترسی GPS را فعال کنید."),{enableHighAccuracy:true,timeout:15000});
-};
-window.exportCSV=()=>{
- const rows=[["نام و نام خانوادگی","نوع تردد","تاریخ","ساعت"],...records.map(r=>[r.name,r.type,r.date,r.time])];
- const csv="\uFEFF"+rows.map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(",")).join("\n");
- const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
- a.href=url;a.download="hozourban-report.csv";a.click();URL.revokeObjectURL(url);
+function renderLocation(){
+  $("locationStatus").textContent = workLocation
+    ? "محدوده کاری ثبت شده است. شعاع مجاز: ۱۵۰ متر"
+    : "محدوده کاری هنوز ثبت نشده است.";
+}
+
+window.addEmployee = async () => {
+  if(!ready){ alert("اتصال امن هنوز آماده نشده است. چند ثانیه صبر کنید."); return; }
+  const e = {
+    first:$("adminFirst").value.trim(),
+    last:$("adminLast").value.trim(),
+    national:$("adminNational").value.trim(),
+    personnel:$("adminPersonnel").value.trim()
+  };
+  if(!e.first||!e.last||!e.national||!e.personnel){
+    alert("همه اطلاعات کارمند را کامل کنید."); return;
+  }
+  if(employees.some(x => x.national===e.national || x.personnel===e.personnel)){
+    alert("این کد ملی یا کد پرسنلی قبلاً ثبت شده است."); return;
+  }
+  try {
+    const ref = await addDoc(empCol,e);
+    ["adminFirst","adminLast","adminNational","adminPersonnel"].forEach(x => $(x).value="");
+    alert("کارمند با موفقیت در پایگاه داده مشترک ثبت شد. شناسه: "+ref.id);
+  } catch(err) {
+    alert("ثبت در پایگاه داده ناموفق بود:\n"+errorText(err));
+  }
 };
 
-// اتصال آزمایشی بدون ورود؛ فقط با داده‌های ساختگی و قوانین آزمایشی باز
-function connectFirebase(){
- onSnapshot(empCol,s=>{
-  employees=s.docs.map(d=>({id:d.id,...d.data()}));renderEmployees();
- },e=>showStatus("خطای دریافت کارکنان: "+e.code+" | "+e.message));
- onSnapshot(query(recCol,orderBy("createdAt","asc")),s=>{
-  records=s.docs.map(d=>d.data());renderReports();
- },e=>showStatus("خطای دریافت گزارش‌ها: "+e.code+" | "+e.message));
- onSnapshot(settingsDoc,s=>{
-  workLocation=s.exists()?s.data().workLocation||null:null;renderLocation();
- },e=>showStatus("خطای دریافت محدوده: "+e.code+" | "+e.message));
- ready=true;
- showStatus("اتصال آزمایشی برقرار شد؛ همگام‌سازی فعال است.");
+window.setWorkLocation = () => {
+  if(!navigator.geolocation){ alert("این مرورگر از GPS پشتیبانی نمی‌کند."); return; }
+  navigator.geolocation.getCurrentPosition(async pos => {
+    workLocation = {lat:pos.coords.latitude,lon:pos.coords.longitude,radius:150};
+    try {
+      await setDoc(settingsDoc,{workLocation});
+      renderLocation(); alert("موقعیت محل کار در پایگاه داده ثبت شد.");
+    } catch(err) { alert("ذخیره موقعیت ناموفق بود: "+errorText(err)); }
+  },() => alert("دریافت موقعیت ناموفق بود. اجازه دسترسی به مکان را فعال کنید."),
+  {enableHighAccuracy:true,timeout:15000});
+};
+
+function distance(a,b){
+  const R=6371000,rad=x=>x*Math.PI/180;
+  const dl=rad(b.lat-a.lat),dn=rad(b.lon-a.lon);
+  const q=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;
+  return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q));
+}
+window.punch = async type => {
+  if(!ready){ showStatus("اتصال امن به پایگاه داده هنوز آماده نیست."); return; }
+  const first=$("first").value.trim(),last=$("last").value.trim();
+  const national=$("national").value.trim(),personnel=$("personnel").value.trim();
+  if(!first||!last||!national||!personnel){ showStatus("لطفاً همه اطلاعات را کامل کنید."); return; }
+  const match=employees.find(e=>e.first===first&&e.last===last&&e.national===national&&e.personnel===personnel);
+  if(!match){ showStatus("اطلاعات واردشده با فهرست کارکنان مطابقت ندارد."); return; }
+  if(!workLocation){ showStatus("محدوده محل کار هنوز توسط مدیریت ثبت نشده است."); return; }
+  if(!navigator.geolocation){ showStatus("امکان دریافت موقعیت مکانی وجود ندارد."); return; }
+  showStatus("در حال بررسی موقعیت مکانی...");
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const meters=distance({lat:pos.coords.latitude,lon:pos.coords.longitude},workLocation);
+    if(meters>workLocation.radius){ showStatus("شما خارج از محدوده مجاز محل کار هستید."); return; }
+    const now=new Date(),date=now.toLocaleDateString("fa-IR");
+    const time=now.toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"});
+    if(!confirm("تأیید می‌کنید ثبت "+type+" برای "+first+" "+last+" در تاریخ "+date+" ساعت "+time+" انجام شود؟")){
+      showStatus("ثبت تردد لغو شد."); return;
+    }
+    try {
+      await addDoc(recCol,{name:first+" "+last,type,date,time,createdAt:serverTimestamp()});
+      showStatus("ثبت "+type+" با موفقیت در پایگاه داده انجام شد.");
+    } catch(err) { showStatus("ذخیره تردد ناموفق بود: "+errorText(err)); }
+  },() => showStatus("دریافت موقعیت ناموفق بود. دسترسی GPS را فعال کنید."),
+  {enableHighAccuracy:true,timeout:15000});
+};
+
+window.exportCSV = () => {
+  const rows=[["نام و نام خانوادگی","نوع تردد","تاریخ","ساعت"],...records.map(r=>[r.name,r.type,r.date,r.time])];
+  const csv="\uFEFF"+rows.map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(",")).join("\n");
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="hozourban-report.csv";a.click();URL.revokeObjectURL(url);
+};
+
+async function connectFirebase(){
+  try {
+    showStatus("در حال ورود امن و اتصال به پایگاه داده...");
+    // ورود ناشناس لازم است چون قوانین فعلی Firestore کاربر احراز هویت‌شده می‌خواهند.
+    if(!auth.currentUser) await signInAnonymously(auth);
+    if(!auth.currentUser) throw new Error("ورود ناشناس انجام نشد؛ تنظیمات Authentication را بررسی کنید.");
+
+    onSnapshot(empCol,s => {
+      employees=s.docs.map(d=>({id:d.id,...d.data()}));
+      renderEmployees();
+      showStatus("اتصال برقرار است؛ فهرست کارکنان از پایگاه داده مشترک دریافت شد ("+employees.length+" نفر).");
+    },e => showStatus("خطای دریافت کارکنان: "+errorText(e)));
+
+    onSnapshot(query(recCol,orderBy("createdAt","asc")),s => {
+      records=s.docs.map(d=>d.data()); renderReports();
+    },e => showStatus("خطای دریافت گزارش‌ها: "+errorText(e)));
+
+    onSnapshot(settingsDoc,s => {
+      workLocation=s.exists()?s.data().workLocation||null:null;
+      renderLocation();
+    },e => showStatus("خطای دریافت محدوده: "+errorText(e)));
+
+    ready=true;
+  } catch(err) {
+    ready=false;
+    showStatus("اتصال ناموفق بود: "+errorText(err));
+    console.error(err);
+  }
 }
 connectFirebase();
 </script>
