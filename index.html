@@ -133,12 +133,48 @@ window.exportCSV=()=>{
  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download="hozourban-report.csv";a.click();URL.revokeObjectURL(url);
 };
-try{
- await signInAnonymously(auth);
- onSnapshot(empCol,s=>{employees=s.docs.map(d=>({id:d.id,...d.data()}));renderEmployees()},e=>showStatus("خطای دریافت فهرست کارکنان: "+e.message));
- onSnapshot(query(recCol,orderBy("createdAt","asc")),s=>{records=s.docs.map(d=>d.data());renderReports()},e=>showStatus("خطای دریافت گزارش‌ها: "+e.message));
- onSnapshot(settingsDoc,s=>{workLocation=s.exists()?s.data().workLocation||null:null;renderLocation()},e=>showStatus("خطای دریافت محدوده کاری: "+e.message));
- ready=true;showStatus("اتصال به پایگاه داده برقرار شد. اطلاعات بین دستگاه‌ها همگام می‌شود.");
-}catch(err){showStatus("اتصال برقرار نشد: "+err.message+" | تنظیم ورود ناشناس و قوانین Firestore را بررسی کنید.")}
+
+// اتصال Firebase: سه تلاش خودکار و نمایش کد خطای واقعی
+async function connectFirebase(){
+ let lastError=null;
+ for(let attempt=1;attempt<=3;attempt++){
+  try{
+   await signInAnonymously(auth);
+   lastError=null;
+   break;
+  }catch(err){
+   lastError=err;
+   if(attempt<3) await new Promise(resolve=>setTimeout(resolve,1200*attempt));
+  }
+ }
+ if(lastError) throw lastError;
+
+ onSnapshot(empCol,s=>{
+  employees=s.docs.map(d=>({id:d.id,...d.data()}));
+  renderEmployees();
+ },e=>showStatus("خطای دریافت فهرست کارکنان: "+e.code+" | "+e.message));
+
+ onSnapshot(query(recCol,orderBy("createdAt","asc")),s=>{
+  records=s.docs.map(d=>d.data());
+  renderReports();
+ },e=>showStatus("خطای دریافت گزارش‌ها: "+e.code+" | "+e.message));
+
+ onSnapshot(settingsDoc,s=>{
+  workLocation=s.exists()?s.data().workLocation||null:null;
+  renderLocation();
+ },e=>showStatus("خطای دریافت محدوده کاری: "+e.code+" | "+e.message));
+
+ ready=true;
+ showStatus("اتصال به پایگاه داده برقرار شد. اطلاعات بین دستگاه‌ها همگام می‌شود.");
+}
+
+connectFirebase().catch(err=>{
+ const detail=[
+  err.code||"بدون کد خطا",
+  err.message||"خطای نامشخص",
+  "وضعیت اینترنت مرورگر: "+(navigator.onLine?"متصل":"قطع")
+ ].join(" | ");
+ showStatus("اتصال برقرار نشد پس از ۳ تلاش: "+detail);
+});
 </script>
 </body></html>
