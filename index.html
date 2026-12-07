@@ -57,8 +57,7 @@ footer{text-align:center;color:#8a93a3;font-size:11px;padding:20px}
 <footer>حضوربان | نسخه آزمایشی متصل به پایگاه داده</footer></main>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, query, orderBy, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCW4rzCkirHH4neR8CIAIB6jShsFjR27s4",
@@ -69,8 +68,8 @@ const firebaseConfig = {
   appId: "1:616539250131:web:4e6a054ea1d813e073e326",
   measurementId: "G-B1G9CHCS3G"
 };
-const ADMIN_PIN = "CHANGE-ME"; // قبل از انتشار، رمز را عوض کنید.
-const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
+const ADMIN_PIN = "CHANGE-ME"; // رمز مدیریت فعلاً آزمایشی است.
+const app=initializeApp(firebaseConfig), db=getFirestore(app);
 const $=id=>document.getElementById(id);
 let employees=[],records=[],workLocation=null,ready=false;
 const empCol=collection(db,"employees"), recCol=collection(db,"records"), settingsDoc=doc(db,"settings","main");
@@ -124,7 +123,7 @@ window.punch=async type=>{
   if(meters>workLocation.radius){showStatus("شما خارج از محدوده مجاز محل کار هستید.");return}
   const now=new Date(),date=now.toLocaleDateString("fa-IR"),time=now.toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"});
   if(!confirm("تأیید می‌کنید ثبت "+type+" برای "+first+" "+last+" در تاریخ "+date+" ساعت "+time+" انجام شود؟")){showStatus("ثبت تردد لغو شد.");return}
-  try{await addDoc(recCol,{name:first+" "+last,type,date,time,createdAt:serverTimestamp()});showStatus("ثبت "+type+" با موفقیت انجام شد.")}catch(err){showStatus("ذخیره تردد ناموفق بود: "+err.message)}
+  try{await addDoc(recCol,{name:first+" "+last,type,date,time,createdAt:serverTimestamp()});showStatus("ثبت "+type+" با موفقیت انجام شد.")}catch(err){showStatus("ذخیره تردد ناموفق بود: "+err.code+" | "+err.message)}
  },()=>showStatus("دریافت موقعیت ناموفق بود. دسترسی GPS را فعال کنید."),{enableHighAccuracy:true,timeout:15000});
 };
 window.exportCSV=()=>{
@@ -134,47 +133,21 @@ window.exportCSV=()=>{
  a.href=url;a.download="hozourban-report.csv";a.click();URL.revokeObjectURL(url);
 };
 
-// اتصال Firebase: سه تلاش خودکار و نمایش کد خطای واقعی
-async function connectFirebase(){
- let lastError=null;
- for(let attempt=1;attempt<=3;attempt++){
-  try{
-   await signInAnonymously(auth);
-   lastError=null;
-   break;
-  }catch(err){
-   lastError=err;
-   if(attempt<3) await new Promise(resolve=>setTimeout(resolve,1200*attempt));
-  }
- }
- if(lastError) throw lastError;
-
+// اتصال آزمایشی بدون ورود؛ فقط با داده‌های ساختگی و قوانین آزمایشی باز
+function connectFirebase(){
  onSnapshot(empCol,s=>{
-  employees=s.docs.map(d=>({id:d.id,...d.data()}));
-  renderEmployees();
- },e=>showStatus("خطای دریافت فهرست کارکنان: "+e.code+" | "+e.message));
-
+  employees=s.docs.map(d=>({id:d.id,...d.data()}));renderEmployees();
+ },e=>showStatus("خطای دریافت کارکنان: "+e.code+" | "+e.message));
  onSnapshot(query(recCol,orderBy("createdAt","asc")),s=>{
-  records=s.docs.map(d=>d.data());
-  renderReports();
+  records=s.docs.map(d=>d.data());renderReports();
  },e=>showStatus("خطای دریافت گزارش‌ها: "+e.code+" | "+e.message));
-
  onSnapshot(settingsDoc,s=>{
-  workLocation=s.exists()?s.data().workLocation||null:null;
-  renderLocation();
- },e=>showStatus("خطای دریافت محدوده کاری: "+e.code+" | "+e.message));
-
+  workLocation=s.exists()?s.data().workLocation||null:null;renderLocation();
+ },e=>showStatus("خطای دریافت محدوده: "+e.code+" | "+e.message));
  ready=true;
- showStatus("اتصال به پایگاه داده برقرار شد. اطلاعات بین دستگاه‌ها همگام می‌شود.");
+ showStatus("اتصال آزمایشی برقرار شد؛ همگام‌سازی فعال است.");
 }
-
-connectFirebase().catch(err=>{
- const detail=[
-  err.code||"بدون کد خطا",
-  err.message||"خطای نامشخص",
-  "وضعیت اینترنت مرورگر: "+(navigator.onLine?"متصل":"قطع")
- ].join(" | ");
- showStatus("اتصال برقرار نشد پس از ۳ تلاش: "+detail);
-});
+connectFirebase();
 </script>
-</body></html>
+</body>
+</html>
